@@ -2,7 +2,7 @@
 
 Group project for the Unix System Administration course at EPITA (Project 3, Group 1). The project asked whether adding a virtualization layer changes the cost of managing containers. The same Docker and Podman benchmark therefore ran twice on one PC, first on bare-metal Linux and then inside a KVM/QEMU virtual machine.
 
-Experiment 1 ran the course's benchmark scripts as provided. This repository holds the scripts written for experiment 2. A guest VM cannot see the CPU time that QEMU spends on its behalf, so figures measured inside the VM understate what virtualization really costs. These scripts measure the **physical host** while the benchmark runs in the guest, line those samples up with the guest's own records, and report what the physical machine did during every benchmark repetition.
+This repository holds both parts. [`Project1_Linux_FINAL/`](Project1_Linux_FINAL/) is the course's benchmark package, which experiment 1 ran as provided. The three scripts at the top level were written for experiment 2. A guest VM cannot see the CPU time that QEMU spends on its behalf, so figures measured inside the VM understate what virtualization really costs. These scripts measure the **physical host** while the benchmark runs in the guest, line those samples up with the guest's own records, and report what the physical machine did during every benchmark repetition.
 
 ## Two experiments
 
@@ -12,28 +12,28 @@ Experiment 1 ran the course's benchmark scripts as provided. This repository hol
 | Dates | 16 to 21 September 2026 | 5 to 8 October 2026 |
 | What was measured | the benchmark's own figures | the benchmark's own figures in the guest, plus the physical host every 100 ms |
 | Measured runs | 3,720, all complete | 3,690 (E1 stopped at 330 of 360) |
-| Scripts | the course's `Project1_Linux_FINAL` package, run as provided | the same package in the guest, plus the three scripts in this repo on the host |
+| Scripts | `Project1_Linux_FINAL/`, run as provided | the same package in the guest, plus the three top-level scripts on the host |
 
 ### Experiment 1: bare-metal Linux
 
-The course's benchmark package, `Project1_Linux_FINAL`, ran directly on the PC (8 logical CPUs, Linux kernel 7.0), with no hypervisor underneath. Its scripts `project1-e0-linux.sh` to `project1-e4-linux.sh` were used as provided. No extra scripts were needed, because on bare metal the benchmark's own monitor already measures the physical machine. Every stage from E0 to E4 completed. These results are the baseline that experiment 2 is compared against.
+The course's benchmark package, `Project1_Linux_FINAL`, ran directly on the PC (4 cores, 8 threads, Linux kernel 7.0), with no hypervisor underneath. Its scripts `project1-e0-linux.sh` to `project1-e4-linux.sh` were used as provided. No extra scripts were needed, because on bare metal the benchmark's own monitor already measures the physical machine. Every stage from E0 to E4 completed. These results are the baseline that experiment 2 is compared against.
 
 ### Experiment 2: KVM virtual machine
 
-The same package, unchanged, ran inside a Linux guest with 8 vCPUs on the same PC. Inside a VM, the benchmark's own monitor only sees the guest, which is why the scripts in this repo were written. The VM was booted and settled before any timing started. While the benchmark ran, these scripts sampled the physical host and the VM's libvirt cgroup, then matched every sample to the repetition it belonged to. That made two comparisons possible.
+The same package, unchanged, ran inside a Linux guest with 8 vCPUs on the same PC. Inside a VM, the benchmark's own monitor only sees the guest. The course therefore asked for the benchmark to run normally in the guest, with a separate script on the host that starts each run over SSH and measures the physical machine while it runs. The three scripts in this repo do that. The VM was booted and settled before any timing started. While the benchmark ran, these scripts sampled the physical host and the VM's libvirt cgroup, then matched every sample to the repetition it belonged to. That made two comparisons possible.
 
 - **VM against bare metal.** The guest's results against experiment 1 show whether the extra layer slows container management down.
 - **VM against the physical host.** The host's figures against the VM's own accounting show how much work the guest cannot see.
 
 ## What the benchmark measures
 
-The course provided the benchmark itself, which is **not included in this repository**:
+The course provided the benchmark itself. It is included unchanged in [`Project1_Linux_FINAL/`](Project1_Linux_FINAL/):
 
 - the `cmbench_v2` Python package (controller and metrics)
 - the experiment scripts `project1-e0-linux.sh` to `project1-e4-linux.sh`
 - the shared container image used by every group
 
-They come as one package, `Project1_Linux_FINAL`, and both experiments used the same release of it, `cmbench-linux-e0-e4-2.3`.
+Both experiments used this same release, `cmbench-linux-e0-e4-2.3`.
 
 These scripts wrap that benchmark **without modifying it**. Inside the VM it runs exactly as it does on bare metal.
 
@@ -54,6 +54,7 @@ Both experiments ran the same five stages. Each configuration gets one unmeasure
 | `host_monitor.py` | Samples the physical host every 100 ms, plus the VM's own CPU and memory read from its libvirt cgroup |
 | `run-vm-experiment.sh` | Runs one experiment in the guest over SSH, inside tmux, and drives the monitor from the host |
 | `join_host_windows.py` | Cuts the host samples into the guest's repetition windows and computes statistics per configuration |
+| `Project1_Linux_FINAL/` | The course's benchmark package, unchanged. Its own `README.md` and `START_HERE.md` document it |
 
 ## How it works
 
@@ -91,13 +92,29 @@ Both experiments ran the same five stages. Each configuration gets one unmeasure
 ## Requirements
 
 - **Host:** KVM, QEMU, libvirt, Python 3 with the `cmbench_v2` requirements, and SSH access to the guest
-- **Guest:** openssh-server, Docker, Podman, cgroup v2 with the systemd driver, a Python virtual environment, the course's container and the image archive built on bare metal
+- **Guest:** openssh-server, Docker, Podman, cgroup v2 with the systemd driver, psutil (system-wide or in a `.venv` inside `GUEST_DIR`), a copy of `Project1_Linux_FINAL/` and the image archive built on bare metal
 
 ## Usage
 
-Put the three scripts in the host folder that contains `cmbench_v2`, because they import it from there.
+### Experiment 1, bare metal
+
+Run the course's package directly on the host. It installs anything missing, builds the image and its archive `artifacts/cmbench-native.tar`, then runs E0 to E4. If it stops, running the same command again resumes it.
 
 ```bash
+cd Project1_Linux_FINAL
+chmod +x *.sh
+GROUP_ID=G1 MACHINE_ID=M01 ./start-from-zero.sh
+```
+
+### Experiment 2, KVM virtual machine
+
+In the guest, copy `Project1_Linux_FINAL/` over and put the image archive built on bare metal in its `artifacts/` folder. `GUEST_DIR` must point at that copy.
+
+On the host, copy the three scripts into `Project1_Linux_FINAL/`, next to `cmbench_v2`, because they import it from there. Run every experiment from that folder.
+
+```bash
+cp host_monitor.py run-vm-experiment.sh join_host_windows.py Project1_Linux_FINAL/
+cd Project1_Linux_FINAL
 chmod +x host_monitor.py run-vm-experiment.sh join_host_windows.py
 virsh list --all                     # the VM must be running and settled
 
@@ -176,6 +193,13 @@ One comparison is **not** sound. Host windows from experiment 2 cover a whole re
 - In E2 the emulation share fell as containers were added, from 10.8% with 2 containers to 8.7% with 4 and 7.2% with 8.
 - Both figures drop in E3, because the active workers' own CPU time makes up most of what the VM uses.
 
+## Limitations
+
+- Everything ran on one PC, so the 30 repetitions are technical repetitions on that machine. The results describe that PC, not Linux hosts in general.
+- The guest had 8 vCPUs on a host with 8 threads, so the host monitor shared the CPU with the guest.
+- In the VM, E1 stopped at 330 of its 360 runs.
+- The E4 host figures average the three image variants. `join_host_windows.py` was then fixed to split them by `image_variant`, but the PC was no longer available to rerun it. The E4 layer-count results come from the guest's own data, which is complete.
+
 ## Troubleshooting
 
 | Problem | Fix |
@@ -188,4 +212,4 @@ One comparison is **not** sound. Host windows from experiment 2 cover a whole re
 
 ## Credits
 
-Group project for the Unix System Administration course at EPITA. The benchmark framework (`cmbench_v2`), the experiment scripts and the experimental protocol were provided by the course instructor and are not included here.
+Group project for the Unix System Administration course at EPITA. The benchmark framework (`cmbench_v2`), the experiment scripts and the experimental protocol were provided by the course instructor. They are included unchanged in `Project1_Linux_FINAL/` so both experiments can be reproduced.

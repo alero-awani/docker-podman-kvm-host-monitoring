@@ -4,3 +4,5 @@ __pycache__/
 vm-results/
 final-vm-results/
 .DS_Store
+data/
+artifacts/
