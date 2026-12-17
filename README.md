@@ -2,7 +2,7 @@
 
 Group project for the Unix System Administration course at EPITA (Project 3, Group 1). The project asked whether adding a virtualization layer changes the cost of managing containers. The same Docker and Podman benchmark therefore ran twice on one PC, first on bare-metal Linux and then inside a KVM/QEMU virtual machine.
 
-This repository holds the scripts for the second experiment. A guest VM cannot see the CPU time that QEMU spends on its behalf, so figures measured inside the VM understate what virtualization really costs. These scripts measure the **physical host** while the benchmark runs in the guest, line those samples up with the guest's own records, and report what the physical machine did during every benchmark repetition.
+Experiment 1 ran the course's benchmark scripts as provided. This repository holds the scripts written for experiment 2. A guest VM cannot see the CPU time that QEMU spends on its behalf, so figures measured inside the VM understate what virtualization really costs. These scripts measure the **physical host** while the benchmark runs in the guest, line those samples up with the guest's own records, and report what the physical machine did during every benchmark repetition.
 
 ## Two experiments
 
@@ -12,15 +12,15 @@ This repository holds the scripts for the second experiment. A guest VM cannot s
 | Dates | 16 to 21 September 2026 | 5 to 8 October 2026 |
 | What was measured | the benchmark's own figures | the benchmark's own figures in the guest, plus the physical host every 100 ms |
 | Measured runs | 3,720, all complete | 3,690 (E1 stopped at 330 of 360) |
-| Scripts from this repo | not needed | all three |
+| Scripts | the course's `Project1_Linux_FINAL` package, run as provided | the same package in the guest, plus the three scripts in this repo on the host |
 
 ### Experiment 1: bare-metal Linux
 
-The course benchmark ran directly on the PC (8 logical CPUs, Linux kernel 7.0), with no hypervisor underneath. Every stage from E0 to E4 completed. These results are the baseline that experiment 2 is compared against.
+The course's benchmark package, `Project1_Linux_FINAL`, ran directly on the PC (8 logical CPUs, Linux kernel 7.0), with no hypervisor underneath. Its scripts `project1-e0-linux.sh` to `project1-e4-linux.sh` were used as provided. No extra scripts were needed, because on bare metal the benchmark's own monitor already measures the physical machine. Every stage from E0 to E4 completed. These results are the baseline that experiment 2 is compared against.
 
 ### Experiment 2: KVM virtual machine
 
-The same benchmark, unchanged, ran inside a Linux guest with 8 vCPUs on the same PC. The VM was booted and settled before any timing started. While the benchmark ran, these scripts sampled the physical host and the VM's libvirt cgroup, then matched every sample to the repetition it belonged to. That made two comparisons possible.
+The same package, unchanged, ran inside a Linux guest with 8 vCPUs on the same PC. Inside a VM, the benchmark's own monitor only sees the guest, which is why the scripts in this repo were written. The VM was booted and settled before any timing started. While the benchmark ran, these scripts sampled the physical host and the VM's libvirt cgroup, then matched every sample to the repetition it belonged to. That made two comparisons possible.
 
 - **VM against bare metal.** The guest's results against experiment 1 show whether the extra layer slows container management down.
 - **VM against the physical host.** The host's figures against the VM's own accounting show how much work the guest cannot see.
@@ -32,6 +32,8 @@ The course provided the benchmark itself, which is **not included in this reposi
 - the `cmbench_v2` Python package (controller and metrics)
 - the experiment scripts `project1-e0-linux.sh` to `project1-e4-linux.sh`
 - the shared container image used by every group
+
+They come as one package, `Project1_Linux_FINAL`, and both experiments used the same release of it, `cmbench-linux-e0-e4-2.3`.
 
 These scripts wrap that benchmark **without modifying it**. Inside the VM it runs exactly as it does on bare metal.
 
