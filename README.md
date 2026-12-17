@@ -2,7 +2,7 @@
 
 The main aim of this project was to check if adding a virtualization layer changes the cost of managing containers. Two experiments ran on the same PC. The first experiment tested how long Docker and Podman take to load images and create, start, stop and remove containers on bare-metal Linux, with no virtualization layer, while the second one tested the same operations inside a KVM/QEMU virtual machine, measuring the physical machine at the same time to show how much extra time and CPU the virtualization layer adds.
 
-This repository holds both parts. [`Project1_Linux_FINAL/`](Project1_Linux_FINAL/) is the course's benchmark package, which experiment 1 ran as provided. The three scripts at the top level were written for experiment 2. A guest VM cannot see the CPU time that QEMU spends on its behalf, so figures measured inside the VM understate what virtualization really costs. These scripts measure the **physical host** while the benchmark runs in the guest, line those samples up with the guest's own records, and report what the physical machine did during every benchmark repetition.
+[`Project1_Linux_FINAL/`](Project1_Linux_FINAL/) is the course's benchmark package, which experiment 1 ran as provided. The three scripts at the top level were written for experiment 2. A guest VM cannot see the CPU time that QEMU spends on its behalf, so figures measured inside the VM understate what virtualization really costs. These scripts measure the **physical host** while the benchmark runs in the guest, line those samples up with the guest's own records, and report what the physical machine did during every benchmark repetition.
 
 ## Two experiments
 
