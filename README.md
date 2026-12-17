@@ -1,6 +1,6 @@
 # Docker vs Podman on bare metal and KVM: host-side monitoring
 
-Group project for the Unix System Administration course at EPITA (Project 3, Group 1). The project asked whether adding a virtualization layer changes the cost of managing containers. The same Docker and Podman benchmark therefore ran twice on one PC, first on bare-metal Linux and then inside a KVM/QEMU virtual machine.
+This project asked whether adding a virtualization layer changes the cost of managing containers. The same Docker and Podman benchmark therefore ran twice on one PC, first on bare-metal Linux and then inside a KVM/QEMU virtual machine.
 
 This repository holds both parts. [`Project1_Linux_FINAL/`](Project1_Linux_FINAL/) is the course's benchmark package, which experiment 1 ran as provided. The three scripts at the top level were written for experiment 2. A guest VM cannot see the CPU time that QEMU spends on its behalf, so figures measured inside the VM understate what virtualization really costs. These scripts measure the **physical host** while the benchmark runs in the guest, line those samples up with the guest's own records, and report what the physical machine did during every benchmark repetition.
 
@@ -212,4 +212,4 @@ One comparison is **not** sound. Host windows from experiment 2 cover a whole re
 
 ## Credits
 
-Group project for the Unix System Administration course at EPITA. The benchmark framework (`cmbench_v2`), the experiment scripts and the experimental protocol were provided by the course instructor. They are included unchanged in `Project1_Linux_FINAL/` so both experiments can be reproduced.
+Built for the Unix System Administration course at EPITA. The benchmark framework (`cmbench_v2`), the experiment scripts and the experimental protocol were provided by the course instructor. They are included unchanged in `Project1_Linux_FINAL/` so both experiments can be reproduced.
