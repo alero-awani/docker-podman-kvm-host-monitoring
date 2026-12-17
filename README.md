@@ -1,12 +1,31 @@
-# Docker vs Podman on KVM: host-side monitoring
+# Docker vs Podman on bare metal and KVM: host-side monitoring
 
-Scripts that run a Docker and Podman container benchmark inside a KVM/QEMU virtual machine while measuring the **physical host** at the same time.
+Group project for the Unix System Administration course at EPITA (Project 3, Group 1). The project asked whether adding a virtualization layer changes the cost of managing containers. The same Docker and Podman benchmark therefore ran twice on one PC, first on bare-metal Linux and then inside a KVM/QEMU virtual machine.
 
-A guest VM cannot see the CPU time that QEMU spends on its behalf, so figures measured inside the VM understate what virtualization really costs. These scripts measure from the host, line those samples up with the guest's own records, and report what the physical machine did during every benchmark repetition.
+This repository holds the scripts for the second experiment. A guest VM cannot see the CPU time that QEMU spends on its behalf, so figures measured inside the VM understate what virtualization really costs. These scripts measure the **physical host** while the benchmark runs in the guest, line those samples up with the guest's own records, and report what the physical machine did during every benchmark repetition.
 
-Built for a group project in the Unix System Administration course at EPITA (Project 3, Group 1). The project compared Docker and Podman on bare-metal Linux and in a Linux VM on the same PC.
+## Two experiments
 
-## Context
+| | Experiment 1, bare metal | Experiment 2, KVM virtual machine |
+|---|---|---|
+| Where the benchmark ran | Linux installed directly on the PC | a Linux guest under KVM/QEMU and libvirt, on the same PC |
+| Dates | 16 to 21 September 2026 | 5 to 8 October 2026 |
+| What was measured | the benchmark's own figures | the benchmark's own figures in the guest, plus the physical host every 100 ms |
+| Measured runs | 3,720, all complete | 3,690 (E1 stopped at 330 of 360) |
+| Scripts from this repo | not needed | all three |
+
+### Experiment 1: bare-metal Linux
+
+The course benchmark ran directly on the PC (8 logical CPUs, Linux kernel 7.0), with no hypervisor underneath. Every stage from E0 to E4 completed. These results are the baseline that experiment 2 is compared against.
+
+### Experiment 2: KVM virtual machine
+
+The same benchmark, unchanged, ran inside a Linux guest with 8 vCPUs on the same PC. The VM was booted and settled before any timing started. While the benchmark ran, these scripts sampled the physical host and the VM's libvirt cgroup, then matched every sample to the repetition it belonged to. That made two comparisons possible.
+
+- **VM against bare metal.** The guest's results against experiment 1 show whether the extra layer slows container management down.
+- **VM against the physical host.** The host's figures against the VM's own accounting show how much work the guest cannot see.
+
+## What the benchmark measures
 
 The course provided the benchmark itself, which is **not included in this repository**:
 
@@ -16,7 +35,15 @@ The course provided the benchmark itself, which is **not included in this reposi
 
 These scripts wrap that benchmark **without modifying it**. Inside the VM it runs exactly as it does on bare metal.
 
-The benchmark times container lifecycle operations (image load, create, start, stop, container remove, image remove) for 1, 2, 4 and 8 containers, in sequential and concurrent mode. Each configuration gets one unmeasured warm-up and 30 measured repetitions.
+Both experiments ran the same five stages. Each configuration gets one unmeasured warm-up and 30 measured repetitions.
+
+| Stage | What it measures | Configurations | Measured runs |
+|---|---|---|---|
+| E0 | validation of both engines, the image checksum and the monitoring | | |
+| E1 | single-container lifecycle (image load, create, start, stop, container remove, image remove) | 12 | 360 |
+| E2 | scalability with 2, 4 and 8 containers, sequential and concurrent | 48 | 1,440 |
+| E3 | start and stop of 1 to 8 containers running an active worker for 20 s | 28 | 840 |
+| E4 | images of the same size with 1, 5 and 20 layers | 36 | 1,080 |
 
 ## What's in this repo
 
@@ -125,16 +152,27 @@ Two comparisons are sound, because both sides come from the same monitor over th
 - `host_cpu_s` against `vm_cpu_s` shows how much more the machine did than the VM's own accounting records.
 - `vm_emulator_share` is the hypervisor's own cost as a percentage.
 
-One comparison is **not** sound. Host windows cover a whole repetition, including its quiet periods, while the bare-metal figures cover one CLI call. Dividing one by the other gives roughly 6x and measures window length, not overhead.
+One comparison is **not** sound. Host windows from experiment 2 cover a whole repetition, including its quiet periods, while the figures from experiment 1 cover one CLI call. Dividing one by the other gives roughly 6x and measures window length, not overhead. To compare the two experiments, use the benchmark's own figures from each side.
 
-Guest-side CPU is lower than bare metal while latency is higher. That is expected, because the guest cannot see the hypervisor's share and undercounts. That gap is the reason this monitoring exists.
+## Results
 
-## Results from our campaign
+### Experiment 2 against experiment 1 (VM against bare metal)
 
-From Group 1's KVM runs, where E2 completed all 1,440 measured runs (48 configurations of 30 repetitions):
+- **Latency.** E2 gives the cleanest comparison, with all 1,440 runs complete on both sides. In the 19 configurations where both sides were stable (CV under 10%), leaving stop aside, the VM took a median 14% longer than bare metal, from 0.85x to 1.36x.
+- **Stop as a control.** The container ignores SIGTERM, so the engine waits out its 10 s timeout. A single stop took about 10.2 s in both contexts, and 8 sequential stops about 81 s.
+- **CPU seen by the guest.** Total CPU measured inside the guest came out about 5% below bare metal in E2 (median 0.95), even though operations took longer. The guest cannot see QEMU's share, which is why experiment 2 also measured the host.
+- **Image layers (E4).** In both contexts, going from 1 to 20 layers made image load about 2.5 times slower for Docker and more than 4 times slower for Podman, and Podman loaded faster than Docker at every layer count. In the VM, create and start stayed flat whatever the layer count.
 
-- QEMU device emulation took a median of 11% of the VM's CPU time in E1 and 8% in E2, and up to 16% in some configurations.
-- The physical host did a median of 15 to 18% more CPU work than the VM's own cgroup accounting recorded.
+### Inside experiment 2 (VM against the physical host)
+
+| Median per configuration | E1 | E2 | E3 | E4 |
+|---|---|---|---|---|
+| Host CPU divided by the VM's own cgroup CPU | 1.18 | 1.15 | 1.02 | 1.16 |
+| QEMU device emulation as a share of VM CPU | 11.3% | 8.4% | 0.6% | 9.4% |
+
+- In E1, E2 and E4 the physical host did 15 to 18% more CPU work than the VM's cgroup recorded.
+- In E2 the emulation share fell as containers were added, from 10.8% with 2 containers to 8.7% with 4 and 7.2% with 8.
+- Both figures drop in E3, because the active workers' own CPU time makes up most of what the VM uses.
 
 ## Troubleshooting
 
